@@ -12,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 
 from . import __version__, card
-from .history import history_files, load
+from .history import detect_shell, history_files, load
 from .show import Story
 from .stats import Wrapped, compute
 
@@ -103,7 +103,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     console = Console()
 
-    files = [(f, a.shell or ("zsh" if "zsh" in f.name else "bash")) for f in a.file] if a.file else history_files()
+    files = [(f, a.shell or detect_shell(f)) for f in a.file] if a.file else history_files()
     if not files:
         console.print("No shell history found. Point me at one with --file ~/.zsh_history")
         return 1

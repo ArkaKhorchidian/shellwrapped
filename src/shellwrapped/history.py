@@ -113,6 +113,28 @@ def parse_powershell(raw: bytes) -> list[Command]:
     return out
 
 
+def detect_shell(path: Path) -> str:
+    """Guess a history file's format from its contents, falling back to its name."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(4096)
+    except OSError:
+        head = b""
+    first = next((l for l in head.splitlines() if l.strip()), b"")
+    if re.match(rb"^: \d+:\d+;", first):
+        return "zsh"
+    if first.startswith(b"- cmd: "):
+        return "fish"
+    name = path.name.lower()
+    if "zsh" in name or "zhist" in name or name == ".histfile":
+        return "zsh"
+    if "fish" in name:
+        return "fish"
+    if "consolehost_history" in name:
+        return "powershell"
+    return "bash"
+
+
 def history_files(home: Path | None = None) -> list[tuple[Path, str]]:
     h = home or _home()
     appdata = Path(os.environ.get("APPDATA", h / "AppData/Roaming"))
