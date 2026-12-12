@@ -107,3 +107,25 @@ def test_cli_missing_year_is_friendly(tmp_path, capsys):
     hist.write_bytes(generate(200, 2026, seed=2))
     assert main(["--file", str(hist), "--year", "2001", "--no-anim", "--no-card"]) == 1
     assert "--all-time" in capsys.readouterr().out
+
+
+def test_cli_file_format_detected_without_shell_flag(tmp_path, capsys):
+    # --file without --shell used to assume bash unless the name contained "zsh",
+    # so fish history and zsh files like ~/.zhistory were parsed line by line.
+    from shellwrapped.history import detect_shell
+    fish = tmp_path / "fish_history"
+    fish.write_text(f"- cmd: git status\n  when: {ts('2026-03-01T10:00:00')}\n- cmd: ls\n  when: {ts('2026-03-01T10:01:00')}\n")
+    zsh = tmp_path / ".zhistory"
+    zsh.write_text(f": {ts('2026-03-01T10:00:00')}:0;git status\n")
+    bash = tmp_path / "history.txt"
+    bash.write_text("git status\nls\n")
+    plain_zsh = tmp_path / ".histfile"
+    plain_zsh.write_text("git status\n")
+    assert detect_shell(fish) == "fish"
+    assert detect_shell(zsh) == "zsh"
+    assert detect_shell(bash) == "bash"
+    assert detect_shell(plain_zsh) == "zsh"
+    assert main(["--file", str(fish), "--file", str(zsh), "--year", "2026", "--no-anim", "--no-card"]) == 0
+    out = capsys.readouterr().out
+    assert "2026" in out and "peak hour" in out  # timestamps were understood
+    assert "cmd:" not in out and ":0;" not in out
